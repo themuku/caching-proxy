@@ -28,21 +28,20 @@ func (s *HttpCacheService) Set(data interfaces.HttpCache) error {
 
 	b, err := httputil.DumpRequest(&data.Request, true)
 	if err != nil {
-		return fmt.Errorf("Error dumping request size")
+		return fmt.Errorf("dump request: %w", err)
 	}
 
 	if len(b) > MAX_BYTE_SIZE {
 		return fmt.Errorf("request size (%d bytes) exceeds cache limit of %d bytes", len(b), MAX_BYTE_SIZE)
 	}
 
-	responseBody, err := io.ReadAll(data.Response.Body)
+	responseBytes, err := httputil.DumpResponse(&data.Response, true)
 	if err != nil {
-		return fmt.Errorf("read response body: %w", err)
+		return fmt.Errorf("dump response: %w", err)
 	}
-	_ = data.Response.Body.Close()
-	data.Response.Body = io.NopCloser(bytes.NewReader(responseBody))
-	if len(responseBody) > MAX_BYTE_SIZE {
-		return fmt.Errorf("response size (%d bytes) exceeds cache limit of %d bytes", len(responseBody), MAX_BYTE_SIZE)
+
+	if len(responseBytes) > MAX_BYTE_SIZE {
+		return fmt.Errorf("response size (%d bytes) exceeds cache limit of %d bytes", len(responseBytes), MAX_BYTE_SIZE)
 	}
 
 	s.Mx.Lock()

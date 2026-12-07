@@ -100,3 +100,31 @@ func TestHttpCacheServiceSetRejectsResponseOver80KiB(t *testing.T) {
 		t.Fatalf("Set() error = %v, want response size error", err)
 	}
 }
+
+func BenchmarkHttpCacheServiceGet(b *testing.B) {
+	service := NewHttpCacheService()
+	request := httptest.NewRequest(http.MethodGet, "http://example.test/resource", nil)
+	if err := service.Set(interfaces.HttpCache{
+		Request: *request,
+		Response: http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"text/plain"}},
+			Body:       io.NopCloser(strings.NewReader(strings.Repeat("x", 1024))),
+		},
+		TTL: time.Now().Add(time.Hour),
+	}); err != nil {
+		b.Fatalf("Set() error = %v", err)
+	}
+
+	b.ReportAllocs()
+	b.SetBytes(1024)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		response, err := service.Get(request.URL.String())
+		if err != nil {
+			b.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, response.Body)
+		_ = response.Body.Close()
+	}
+}
