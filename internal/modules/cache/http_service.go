@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httputil"
 	"strings"
 	"time"
 )
+
+const MAX_BYTE_SIZE = 80 * 1024
 
 type HttpCacheService struct {
 	*CacheService[interfaces.HttpCache]
@@ -22,6 +25,15 @@ func NewHttpCacheService() *HttpCacheService {
 
 func (s *HttpCacheService) Set(data interfaces.HttpCache) error {
 	key := data.Request.URL.String()
+
+	b, err := httputil.DumpRequest(&data.Request, true)
+	if err != nil {
+		return fmt.Errorf("Error dumping request size")
+	}
+
+	if len(b) > MAX_BYTE_SIZE {
+		return fmt.Errorf("request size (%d bytes) exceeds cache limit of %d bytes", len(b), MAX_BYTE_SIZE)
+	}
 
 	s.Mx.Lock()
 	defer s.Mx.Unlock()
