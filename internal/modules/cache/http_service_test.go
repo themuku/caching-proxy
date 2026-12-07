@@ -65,3 +65,38 @@ func TestHttpCacheServiceGetRejectsMissingAndExpiredEntries(t *testing.T) {
 		t.Fatal("Get() for expired entry succeeded")
 	}
 }
+
+func TestHttpCacheServiceSetRejectsRequestOver80KiB(t *testing.T) {
+	service := NewHttpCacheService()
+	request := httptest.NewRequest(http.MethodPost, "http://example.test/resource", strings.NewReader(strings.Repeat("r", MAX_BYTE_SIZE)))
+	response := http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("ok"))}
+
+	err := service.Set(interfaces.HttpCache{
+		Request: *request, Response: response, TTL: time.Now().Add(time.Minute),
+	})
+	if err == nil {
+		t.Fatal("Set() accepted a request larger than 80 KiB")
+	}
+	if !strings.Contains(err.Error(), "request size") {
+		t.Fatalf("Set() error = %v, want request size error", err)
+	}
+}
+
+func TestHttpCacheServiceSetRejectsResponseOver80KiB(t *testing.T) {
+	service := NewHttpCacheService()
+	request := httptest.NewRequest(http.MethodGet, "http://example.test/resource", nil)
+	response := http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(strings.Repeat("r", MAX_BYTE_SIZE+1))),
+	}
+
+	err := service.Set(interfaces.HttpCache{
+		Request: *request, Response: response, TTL: time.Now().Add(time.Minute),
+	})
+	if err == nil {
+		t.Fatal("Set() accepted a response larger than 80 KiB")
+	}
+	if !strings.Contains(err.Error(), "response size") {
+		t.Fatalf("Set() error = %v, want response size error", err)
+	}
+}

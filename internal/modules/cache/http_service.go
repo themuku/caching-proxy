@@ -35,6 +35,16 @@ func (s *HttpCacheService) Set(data interfaces.HttpCache) error {
 		return fmt.Errorf("request size (%d bytes) exceeds cache limit of %d bytes", len(b), MAX_BYTE_SIZE)
 	}
 
+	responseBody, err := io.ReadAll(data.Response.Body)
+	if err != nil {
+		return fmt.Errorf("read response body: %w", err)
+	}
+	_ = data.Response.Body.Close()
+	data.Response.Body = io.NopCloser(bytes.NewReader(responseBody))
+	if len(responseBody) > MAX_BYTE_SIZE {
+		return fmt.Errorf("response size (%d bytes) exceeds cache limit of %d bytes", len(responseBody), MAX_BYTE_SIZE)
+	}
+
 	s.Mx.Lock()
 	defer s.Mx.Unlock()
 
